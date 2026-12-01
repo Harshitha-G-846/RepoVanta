@@ -13,6 +13,7 @@ import { GitInsightsPage } from './pages/GitInsightsPage';
 import { LearningDashboardPage } from './pages/LearningDashboardPage';
 import { LessonDetailPage } from './pages/LessonDetailPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { PythonWorkspacePage } from './pages/PythonWorkspacePage';
 
 export function App() {
   const [refreshTrigger, setRefreshTrigger] = useState(0);
@@ -67,6 +68,7 @@ export function App() {
               <Route path="/git-insights" element={<GitInsightsPage />} />
               <Route path="/learning" element={<LearningDashboardPage />} />
               <Route path="/learning/:pathId/lesson/:lessonId" element={<LessonDetailPage />} />
+              <Route path="/workspace/python" element={<PythonWorkspacePage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>

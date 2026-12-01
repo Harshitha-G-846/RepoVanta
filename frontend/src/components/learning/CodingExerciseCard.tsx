@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Code,
   Terminal,
@@ -11,6 +12,7 @@ import {
   HelpCircle,
   Bug,
   Cpu,
+  ExternalLink,
 } from 'lucide-react';
 import { CodingExerciseItem, ExerciseSubmitResult } from '../../types';
 import { api } from '../../services/api';
@@ -30,6 +32,7 @@ export const CodingExerciseCard: React.FC<CodingExerciseCardProps> = ({
   isCompleted,
   onExerciseSuccess,
 }) => {
+  const navigate = useNavigate();
   const [userCode, setUserCode] = useState<string>(exercise.starter_code || '');
   const [prediction, setPrediction] = useState<string>('');
   const [showHints, setShowHints] = useState<boolean>(false);
@@ -113,12 +116,27 @@ export const CodingExerciseCard: React.FC<CodingExerciseCardProps> = ({
           </div>
         </div>
 
-        {isCompleted && (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            Exercise Completed
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              navigate(`/workspace/python?mode=learning&pathId=${pathId}&lessonId=${lessonId}&type=exercise`)
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1E1E1E] hover:bg-[#2D2D2D] text-[#4FC1FF] border border-[#333333] transition-colors"
+            title="Open this exercise in the full Python IDE"
+          >
+            <Terminal className="w-3.5 h-3.5" />
+            <span>Open in Python Workspace</span>
+            <ExternalLink className="w-3 h-3" />
+          </button>
+
+          {isCompleted && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              Exercise Completed
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="p-5 space-y-4">

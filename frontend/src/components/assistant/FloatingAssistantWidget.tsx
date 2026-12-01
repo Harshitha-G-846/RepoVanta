@@ -18,7 +18,7 @@ import {
   History,
 } from 'lucide-react';
 import { useAssistantChat } from '../../contexts/AssistantChatContext';
-import { SourceCitation } from '../../types';
+import { SourceCitation, type WorkspaceAIAction } from '../../types';
 import { CitationCard } from './CitationCard';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { StarterPrompts } from './StarterPrompts';
@@ -41,7 +41,12 @@ export const FloatingAssistantWidget: React.FC = () => {
     isOpen,
     isMinimized,
     hasUnreadReply,
+    workspaceContext,
+    workspaceMessages,
+    workspaceSending,
     setInputQuestion,
+    sendWorkspaceAssist,
+    clearWorkspaceMessages,
     openPanel,
     closePanel,
     toggleMinimize,
@@ -55,6 +60,14 @@ export const FloatingAssistantWidget: React.FC = () => {
 
   const [isClosing, setIsClosing] = useState(false);
   const [showThreadsDropdown, setShowThreadsDropdown] = useState(false);
+  const [assistantScope, setAssistantScope] = useState<'workspace' | 'repo'>('repo');
+
+  useEffect(() => {
+    setAssistantScope(workspaceContext ? 'workspace' : 'repo');
+  }, [Boolean(workspaceContext)]);
+
+  const isWorkspaceScope = Boolean(workspaceContext) && assistantScope === 'workspace';
+  const activeSending = isWorkspaceScope ? workspaceSending : sending;
 
   const launcherRef = useRef<HTMLButtonElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -118,21 +131,35 @@ export const FloatingAssistantWidget: React.FC = () => {
     if (isOpen && !isMinimized) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages, sending, isOpen, isMinimized]);
+  }, [messages, workspaceMessages, sending, workspaceSending, isOpen, isMinimized]);
+
+  const handleSendActive = () => {
+    if (isWorkspaceScope) {
+      sendWorkspaceAssist('custom');
+    } else {
+      sendMessage();
+    }
+  };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      sendMessage();
+      handleSendActive();
     }
   };
 
   // Status indicator color + label
   const statusIndicator = (() => {
-    if (sending) {
+    if (activeSending) {
       return {
         dotClass: 'bg-rv-gold animate-pulse',
         text: 'Thinking...',
+      };
+    }
+    if (isWorkspaceScope && workspaceContext) {
+      return {
+        dotClass: 'bg-sky-500',
+        text: workspaceContext.mode === 'learning' ? 'IDE · Learning' : 'IDE · Workspace',
       };
     }
     if (indexingStatus?.status === 'indexing') {
@@ -274,7 +301,11 @@ export const FloatingAssistantWidget: React.FC = () => {
                 </span>
               </div>
               <p className="text-[11px] text-rv-brown/65 dark:text-rv-darkMuted truncate font-mono">
-                {currentRepo ? `${currentRepo.owner}/${currentRepo.name}` : 'No repository selected'}
+                {isWorkspaceScope && workspaceContext
+                  ? `Python IDE · ${workspaceContext.activeFile || 'main.py'}`
+                  : currentRepo
+                    ? `${currentRepo.owner}/${currentRepo.name}`
+                    : 'No repository selected'}
               </p>
             </div>
           </div>
@@ -375,8 +406,47 @@ export const FloatingAssistantWidget: React.FC = () => {
           </div>
         </div>
 
-        {/* Repository Switcher & Quick Index Bar */}
-        <div className="flex items-center justify-between gap-2 pt-1 border-t border-rv-beige/50 dark:border-rv-darkBorder/60">
+        {/* Repository Switcher or Python IDE Scope Bar */}
+        {workspaceContext && (
+          <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-rv-beige/50 dark:border-rv-darkBorder/60">
+            <div className="flex items-center gap-1 rounded-lg bg-rv-beige/40 dark:bg-rv-darkSurface2 p-0.5 text-[10px] font-semibold">
+              <button
+                type="button"
+                onClick={() => setAssistantScope('workspace')}
+                className={`px-2 py-0.5 rounded-md transition-colors ${
+                  isWorkspaceScope
+                    ? 'bg-rv-gold text-rv-ivory shadow-2xs'
+                    : 'text-rv-brown/70 dark:text-rv-darkMuted'
+                }`}
+              >
+                Python IDE
+              </button>
+              <button
+                type="button"
+                onClick={() => setAssistantScope('repo')}
+                className={`px-2 py-0.5 rounded-md transition-colors ${
+                  !isWorkspaceScope
+                    ? 'bg-rv-gold text-rv-ivory shadow-2xs'
+                    : 'text-rv-brown/70 dark:text-rv-darkMuted'
+                }`}
+              >
+                Repo Chat
+              </button>
+            </div>
+            {isWorkspaceScope && workspaceMessages.length > 0 && (
+              <button
+                type="button"
+                onClick={clearWorkspaceMessages}
+                className="text-[10px] text-rv-brown/70 dark:text-rv-darkMuted hover:text-rv-gold"
+              >
+                Clear IDE Chat
+              </button>
+            )}
+          </div>
+        )}
+
+        {!isWorkspaceScope && (
+          <div className="flex items-center justify-between gap-2 pt-1 border-t border-rv-beige/50 dark:border-rv-darkBorder/60">
           <div className="relative flex-1 min-w-0">
             <select
               aria-label="Select repository context"
@@ -439,12 +509,84 @@ export const FloatingAssistantWidget: React.FC = () => {
               <span>Re-index</span>
             </button>
           )}
-        </div>
+          </div>
+        )}
       </header>
 
       {/* CHAT BODY */}
       <div className="flex-1 overflow-y-auto px-3.5 py-4 space-y-4 bg-white/60 dark:bg-rv-darkBg">
-        {!selectedRepoId ? (
+        {isWorkspaceScope && workspaceContext ? (
+          <div className="space-y-3">
+            {/* Contextual IDE Quick Actions */}
+            <div className="p-2.5 rounded-xl border border-rv-beige/80 dark:border-rv-darkBorder bg-rv-ivory/70 dark:bg-rv-darkSurface space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-rv-brown dark:text-rv-darkText">
+                <span>
+                  Context: <code className="font-mono text-rv-gold">{workspaceContext.activeFile || 'main.py'}</code>
+                </span>
+                <span className="text-[10px] text-rv-brown/60 dark:text-rv-darkMuted uppercase">
+                  {workspaceContext.mode === 'learning' ? 'Learning Mode (Hints)' : 'Workspace'}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { action: 'explain_code', label: 'Explain code' },
+                    { action: 'explain_error', label: 'Explain error' },
+                    { action: 'give_hint', label: 'Give hint' },
+                    { action: 'explain_test_failure', label: 'Why test failed' },
+                    { action: 'suggest_improvement', label: 'Suggest improvement' },
+                    { action: 'explain_output', label: 'Explain output' },
+                  ] as Array<{ action: WorkspaceAIAction; label: string }>
+                ).map((item) => (
+                  <button
+                    key={item.action}
+                    type="button"
+                    disabled={workspaceSending}
+                    onClick={() => sendWorkspaceAssist(item.action)}
+                    className="px-2 py-1 rounded-md text-[10px] font-medium border border-rv-beige dark:border-rv-darkBorder bg-white dark:bg-rv-darkSurface2 hover:border-rv-gold text-rv-brown dark:text-rv-darkText transition-colors disabled:opacity-50"
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {workspaceMessages.length === 0 ? (
+              <p className="text-xs text-rv-brown/65 dark:text-rv-darkMuted text-center py-6 px-3">
+                Ask about your open Python code, terminal output, tracebacks, or click a quick action above.
+              </p>
+            ) : (
+              workspaceMessages.map((msg) => {
+                const isUser = msg.sender === 'user';
+                return (
+                  <div
+                    key={msg.id}
+                    className={`flex gap-2.5 rv-chatbot-msg-enter ${isUser ? 'justify-end' : 'justify-start'}`}
+                  >
+                    {!isUser && (
+                      <div className="w-7 h-7 rounded-lg bg-rv-gold/20 dark:bg-rv-gold/25 flex items-center justify-center text-rv-gold shrink-0 mt-0.5">
+                        <Bot className="w-3.5 h-3.5" />
+                      </div>
+                    )}
+                    <div
+                      className={`rounded-2xl px-3.5 py-2.5 shadow-2xs max-w-[86%] overflow-hidden ${
+                        isUser
+                          ? 'bg-rv-gold text-rv-ivory text-xs font-medium'
+                          : 'bg-white dark:bg-rv-darkSurface border border-rv-beige/80 dark:border-rv-darkBorder text-xs'
+                      }`}
+                    >
+                      {isUser ? (
+                        <p className="whitespace-pre-wrap leading-relaxed break-words">{msg.content}</p>
+                      ) : (
+                        <MarkdownRenderer content={msg.content} />
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        ) : !selectedRepoId ? (
           <div className="h-full flex flex-col items-center justify-center text-center p-4 space-y-3">
             <div className="w-12 h-12 rounded-2xl bg-rv-gold/15 text-rv-gold flex items-center justify-center">
               <Bot className="w-6 h-6" />
@@ -544,7 +686,7 @@ export const FloatingAssistantWidget: React.FC = () => {
         )}
 
         {/* Typing Indicator */}
-        {sending && (
+        {activeSending && (
           <div className="flex gap-2.5 justify-start rv-chatbot-msg-enter">
             <div className="w-7 h-7 rounded-lg bg-rv-gold/20 dark:bg-rv-gold/25 flex items-center justify-center text-rv-gold shrink-0 mt-0.5">
               <Bot className="w-3.5 h-3.5" />
@@ -602,13 +744,15 @@ export const FloatingAssistantWidget: React.FC = () => {
             value={inputQuestion}
             onChange={(e) => setInputQuestion(e.target.value)}
             onKeyDown={handleKeyDown}
-            disabled={!selectedRepoId}
+            disabled={!isWorkspaceScope && !selectedRepoId}
             placeholder={
-              !selectedRepoId
-                ? 'Select a repository to start chatting...'
-                : indexingStatus?.status === 'indexed'
-                ? `Ask about ${currentRepo?.name || 'this repository'}...`
-                : `Ask an overview or code question about ${currentRepo?.name || 'this repository'}...`
+              isWorkspaceScope && workspaceContext
+                ? `Ask about ${workspaceContext.activeFile || 'your Python code'}...`
+                : !selectedRepoId
+                  ? 'Select a repository to start chatting...'
+                  : indexingStatus?.status === 'indexed'
+                    ? `Ask about ${currentRepo?.name || 'this repository'}...`
+                    : `Ask an overview or code question about ${currentRepo?.name || 'this repository'}...`
             }
             rows={2}
             aria-label="Message input"
@@ -619,8 +763,8 @@ export const FloatingAssistantWidget: React.FC = () => {
             <span>Enter to send • Shift+Enter newline</span>
             <button
               type="button"
-              onClick={() => sendMessage()}
-              disabled={!inputQuestion.trim() || sending || !selectedRepoId}
+              onClick={handleSendActive}
+              disabled={!inputQuestion.trim() || activeSending || (!isWorkspaceScope && !selectedRepoId)}
               aria-label="Send message"
               className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rv-gold hover:bg-rv-goldHover active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed text-rv-ivory text-xs font-semibold shadow-2xs transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-rv-gold"
             >

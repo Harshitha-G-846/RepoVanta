@@ -85,6 +85,25 @@ export const LessonContent: React.FC<LessonContentProps> = ({ lesson, repoId }) 
                     <span className="font-semibold text-stone-200">{ex.filename || 'Source Snippet'}</span>
                   </div>
                   <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate('/workspace/python', {
+                          state: {
+                            lessonExample: {
+                              filename: ex.filename,
+                              code: ex.code,
+                              title: lesson.title,
+                            },
+                          },
+                        })
+                      }
+                      className="flex items-center gap-1 text-[11px] font-sans font-medium text-[#4FC1FF] hover:underline transition-colors"
+                      title="Open code snippet in Python Workspace"
+                    >
+                      <Terminal className="w-3.5 h-3.5" />
+                      <span>Try in Python Workspace</span>
+                    </button>
                     {ex.filename && (
                       <button
                         onClick={() => handleOpenExplorer(ex.filename!)}

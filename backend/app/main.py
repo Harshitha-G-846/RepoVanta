@@ -14,6 +14,7 @@ from app.api.routes_analysis import router as analysis_router
 from app.api.routes_git import router as git_router
 from app.api.routes_learning import router as learning_router
 from app.api.routes_settings import router as settings_router
+from app.api.routes_workspace import router as workspace_router
 
 # Configure logging
 logging.basicConfig(
@@ -63,6 +64,7 @@ app.include_router(analysis_router, prefix="/api/v1")
 app.include_router(git_router, prefix="/api/v1")
 app.include_router(learning_router, prefix="/api/v1")
 app.include_router(settings_router, prefix="/api/v1")
+app.include_router(workspace_router, prefix="/api/v1")
 
 @app.get("/")
 def root():

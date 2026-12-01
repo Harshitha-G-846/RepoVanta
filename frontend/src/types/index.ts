@@ -797,3 +797,150 @@ export interface SystemInfoResponse {
     sandbox_safety: string;
   };
 }
+
+// =========================================================================
+// Python Development Environment (/workspace/python)
+// =========================================================================
+
+export interface PythonWorkspace {
+  id: number;
+  name: string;
+  description?: string | null;
+  is_default: boolean;
+  file_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PythonWorkspaceFile {
+  id: number;
+  workspace_id: number;
+  file_name: string;
+  file_path: string;
+  content: string;
+  is_entry_point: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WorkspaceDiagnostic {
+  file: string;
+  line: number;
+  column: number;
+  severity: 'error' | 'warning' | string;
+  message: string;
+  code?: string | null;
+}
+
+export interface WorkspaceExecutionResult {
+  execution_id: string;
+  workspace_id: number;
+  entry_file: string;
+  mode: 'independent' | 'learning' | string;
+  runtime_used: string;
+  status: 'queued' | 'running' | 'waiting_for_input' | 'completed' | 'failed' | 'timeout' | 'stopped' | string;
+  stdout: string;
+  stderr: string;
+  exit_code?: number | null;
+  execution_duration: number;
+  timed_out: boolean;
+  waiting_for_input: boolean;
+  error_summary?: string | null;
+  diagnostics: WorkspaceDiagnostic[];
+}
+
+export interface WorkspaceRuntimeCapabilities {
+  runtime_name: string;
+  python_version: string;
+  container_isolated: boolean;
+  docker_available: boolean;
+  os_job_isolated: boolean;
+  network_isolated: boolean;
+  filesystem_isolated: boolean;
+  max_memory_mb: number;
+  timeout_seconds: number;
+  active_sessions: number;
+  max_sessions: number;
+  security_notes: string[];
+}
+
+export interface WorkspaceExerciseLaunch {
+  learning_path_id: number;
+  lesson_id: number;
+  repository_id: number;
+  repository_name: string;
+  level_number?: number | null;
+  level_title?: string | null;
+  module_title: string;
+  lesson_title: string;
+  exercise_type: 'exercise' | 'mini_challenge' | string;
+  activity_kind: 'code_completion' | 'bug_fixing' | 'output_prediction' | 'mini_challenge' | string;
+  title: string;
+  instructions: string;
+  scenario?: string | null;
+  expected_behavior?: string | null;
+  hints: string[];
+  visible_test_cases: Array<{
+    input?: string;
+    expected?: string;
+    expected_stdout?: string;
+    description?: string;
+  }>;
+  starter_code: string;
+  saved_code: string;
+  file_name: string;
+  is_completed: boolean;
+  has_solution: boolean;
+}
+
+export interface WorkspaceExerciseEvaluateResult {
+  lesson_id: number;
+  exercise_type: string;
+  passed: boolean;
+  score: number;
+  feedback: string;
+  passed_tests: number;
+  total_tests: number;
+  visible_results: Array<{
+    passed: boolean;
+    description?: string;
+    actual?: string;
+    expected?: string;
+  }>;
+  hidden_summary: {
+    passed: number;
+    total: number;
+  };
+  is_lesson_completed: boolean;
+  progress_percent: number;
+  stdout: string;
+  stderr: string;
+  execution_duration: number;
+}
+
+export type WorkspaceAIAction =
+  | 'explain_code'
+  | 'explain_error'
+  | 'give_hint'
+  | 'explain_test_failure'
+  | 'suggest_improvement'
+  | 'explain_output'
+  | 'custom';
+
+export interface WorkspaceAIAssistResponse {
+  answer: string;
+  mode: string;
+  action: string;
+}
+
+export interface WorkspaceChatContext {
+  mode: 'independent' | 'learning';
+  activeFile?: string;
+  code?: string;
+  stdout?: string;
+  stderr?: string;
+  exerciseTitle?: string;
+  exerciseInstructions?: string;
+  testFeedback?: string;
+}
+

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Trophy,
   Award,
@@ -10,6 +11,8 @@ import {
   RotateCcw,
   ShieldCheck,
   Check,
+  Terminal,
+  ExternalLink,
 } from 'lucide-react';
 import { MiniChallengeItem, ChallengeSubmitResult } from '../../types';
 import { api } from '../../services/api';
@@ -29,6 +32,7 @@ export const MiniChallengeCard: React.FC<MiniChallengeCardProps> = ({
   isCompleted,
   onChallengeSuccess,
 }) => {
+  const navigate = useNavigate();
   const [solution, setSolution] = useState<string>(challenge.starter_code || '');
   const [showHints, setShowHints] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
@@ -84,12 +88,29 @@ export const MiniChallengeCard: React.FC<MiniChallengeCardProps> = ({
           </div>
         </div>
 
-        {isCompleted && (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            Challenge Completed
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              navigate(
+                `/workspace/python?mode=learning&pathId=${pathId}&lessonId=${lessonId}&type=mini_challenge`
+              )
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1E1E1E] hover:bg-[#2D2D2D] text-[#4FC1FF] border border-[#333333] transition-colors"
+            title="Solve this mini-challenge in the interactive Python Workspace"
+          >
+            <Terminal className="w-3.5 h-3.5" />
+            <span>Open in Python Workspace</span>
+            <ExternalLink className="w-3 h-3" />
+          </button>
+
+          {isCompleted && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              Challenge Completed
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="p-6 space-y-5">

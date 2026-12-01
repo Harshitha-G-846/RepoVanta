@@ -41,7 +41,14 @@ import {
   GoalOption,
   LearningGoalsResponse,
   RepositoryLearningPreference,
-  RepositoryLearningPreferenceInput
+  RepositoryLearningPreferenceInput,
+  PythonWorkspace,
+  PythonWorkspaceFile,
+  WorkspaceExecutionResult,
+  WorkspaceRuntimeCapabilities,
+  WorkspaceExerciseLaunch,
+  WorkspaceExerciseEvaluateResult,
+  WorkspaceAIAssistResponse
 } from '../types';
 
 const API_BASE = '/api/v1';
@@ -471,5 +478,176 @@ export const api = {
       body: JSON.stringify(data),
     });
     return handleResponse<RepositoryLearningPreference>(res);
+  },
+
+  // =========================================================================
+  // Python Development Environment (/workspace/python)
+  // =========================================================================
+  async getWorkspaceCapabilities(): Promise<WorkspaceRuntimeCapabilities> {
+    const res = await fetch(`${API_BASE}/workspace/capabilities`);
+    return handleResponse<WorkspaceRuntimeCapabilities>(res);
+  },
+
+  async listWorkspaces(): Promise<PythonWorkspace[]> {
+    const res = await fetch(`${API_BASE}/workspace/workspaces`);
+    return handleResponse<PythonWorkspace[]>(res);
+  },
+
+  async createWorkspace(name: string, description?: string): Promise<PythonWorkspace> {
+    const res = await fetch(`${API_BASE}/workspace/workspaces`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, description }),
+    });
+    return handleResponse<PythonWorkspace>(res);
+  },
+
+  async listWorkspaceFiles(workspaceId?: number): Promise<PythonWorkspaceFile[]> {
+    const q = workspaceId ? `?workspace_id=${workspaceId}` : '';
+    const res = await fetch(`${API_BASE}/workspace/files${q}`);
+    return handleResponse<PythonWorkspaceFile[]>(res);
+  },
+
+  async createWorkspaceFile(payload: {
+    workspace_id?: number;
+    file_path: string;
+    content: string;
+    is_entry_point?: boolean;
+  }): Promise<PythonWorkspaceFile> {
+    const res = await fetch(`${API_BASE}/workspace/files`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<PythonWorkspaceFile>(res);
+  },
+
+  async updateWorkspaceFile(
+    fileId: number,
+    payload: {
+      file_path?: string;
+      content?: string;
+      is_entry_point?: boolean;
+    }
+  ): Promise<PythonWorkspaceFile> {
+    const res = await fetch(`${API_BASE}/workspace/files/${fileId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<PythonWorkspaceFile>(res);
+  },
+
+  async deleteWorkspaceFile(fileId: number): Promise<{ deleted: boolean; file_id: number; file_path: string }> {
+    const res = await fetch(`${API_BASE}/workspace/files/${fileId}`, {
+      method: 'DELETE',
+    });
+    return handleResponse(res);
+  },
+
+  async executeWorkspace(payload: {
+    workspace_id?: number;
+    entry_file: string;
+    files?: Array<{ file_path: string; content: string }>;
+    stdin?: string;
+    mode?: 'independent' | 'learning';
+  }): Promise<WorkspaceExecutionResult> {
+    const res = await fetch(`${API_BASE}/workspace/execute`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<WorkspaceExecutionResult>(res);
+  },
+
+  async getExecutionStatus(executionId: string, workspaceId?: number): Promise<WorkspaceExecutionResult> {
+    const q = workspaceId ? `?workspace_id=${workspaceId}` : '';
+    const res = await fetch(`${API_BASE}/workspace/executions/${encodeURIComponent(executionId)}${q}`);
+    return handleResponse<WorkspaceExecutionResult>(res);
+  },
+
+  async sendExecutionInput(
+    executionId: string,
+    inputData: string,
+    workspaceId?: number
+  ): Promise<WorkspaceExecutionResult> {
+    const q = workspaceId ? `?workspace_id=${workspaceId}` : '';
+    const res = await fetch(`${API_BASE}/workspace/executions/${encodeURIComponent(executionId)}/input${q}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input_data: inputData }),
+    });
+    return handleResponse<WorkspaceExecutionResult>(res);
+  },
+
+  async stopWorkspaceExecution(executionId: string, workspaceId?: number): Promise<WorkspaceExecutionResult> {
+    const res = await fetch(`${API_BASE}/workspace/stop`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ execution_id: executionId, workspace_id: workspaceId }),
+    });
+    return handleResponse<WorkspaceExecutionResult>(res);
+  },
+
+  async launchWorkspaceExercise(
+    pathId: number,
+    lessonId: number,
+    exerciseType: 'exercise' | 'mini_challenge' = 'exercise'
+  ): Promise<WorkspaceExerciseLaunch> {
+    const res = await fetch(
+      `${API_BASE}/workspace/learning/launch?path_id=${pathId}&lesson_id=${lessonId}&exercise_type=${encodeURIComponent(exerciseType)}`
+    );
+    return handleResponse<WorkspaceExerciseLaunch>(res);
+  },
+
+  async saveWorkspaceLearningDraft(payload: {
+    learning_path_id: number;
+    lesson_id: number;
+    exercise_type: string;
+    file_name: string;
+    code: string;
+  }): Promise<{ saved: boolean }> {
+    const res = await fetch(`${API_BASE}/workspace/learning/draft`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<{ saved: boolean }>(res);
+  },
+
+  async evaluateWorkspaceExercise(payload: {
+    learning_path_id: number;
+    lesson_id: number;
+    exercise_type: string;
+    code: string;
+    prediction?: string;
+  }): Promise<WorkspaceExerciseEvaluateResult> {
+    const res = await fetch(`${API_BASE}/workspace/evaluate-exercise`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<WorkspaceExerciseEvaluateResult>(res);
+  },
+
+  async workspaceAiAssist(payload: {
+    action: string;
+    question: string;
+    mode: 'independent' | 'learning';
+    active_file?: string;
+    code?: string;
+    stdout?: string;
+    stderr?: string;
+    exercise_title?: string;
+    exercise_instructions?: string;
+    test_feedback?: string;
+    conversation_history?: Array<{ role: string; content: string }>;
+  }): Promise<WorkspaceAIAssistResponse> {
+    const res = await fetch(`${API_BASE}/workspace/ai-assist`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<WorkspaceAIAssistResponse>(res);
   },
 };

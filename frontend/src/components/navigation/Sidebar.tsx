@@ -8,6 +8,7 @@ import {
   ShieldAlert, 
   GitBranch, 
   GraduationCap,
+  Terminal,
   Settings as SettingsIcon,
   Plus,
   PanelLeftClose,
@@ -75,6 +76,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       name: 'Learning Path', 
       path: '/learning', 
       icon: GraduationCap, 
+      isImplemented: true 
+    },
+    { 
+      name: 'Python Workspace', 
+      path: '/workspace/python', 
+      icon: Terminal, 
       isImplemented: true 
     },
     { 

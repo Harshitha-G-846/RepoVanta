@@ -12,7 +12,17 @@ import {
   IndexingStatusResponse,
   ConversationResponse,
   ChatMessageResponse,
+  WorkspaceChatContext,
+  WorkspaceAIAction,
 } from '../types';
+
+export interface WorkspaceAssistantMessage {
+  id: number;
+  sender: 'user' | 'assistant';
+  content: string;
+  action?: WorkspaceAIAction;
+  created_at: string;
+}
 
 interface AssistantChatContextValue {
   repositories: Repository[];
@@ -30,8 +40,14 @@ interface AssistantChatContextValue {
   isOpen: boolean;
   isMinimized: boolean;
   hasUnreadReply: boolean;
+  workspaceContext: WorkspaceChatContext | null;
+  workspaceMessages: WorkspaceAssistantMessage[];
+  workspaceSending: boolean;
 
   setInputQuestion: React.Dispatch<React.SetStateAction<string>>;
+  setWorkspaceContext: React.Dispatch<React.SetStateAction<WorkspaceChatContext | null>>;
+  sendWorkspaceAssist: (action: WorkspaceAIAction, questionOverride?: string) => Promise<void>;
+  clearWorkspaceMessages: () => void;
   openPanel: () => void;
   closePanel: () => void;
   togglePanel: () => void;
@@ -70,6 +86,11 @@ export const AssistantChatProvider: React.FC<{
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [hasUnreadReply, setHasUnreadReply] = useState(false);
+
+  // Python Workspace IDE Context State
+  const [workspaceContext, setWorkspaceContext] = useState<WorkspaceChatContext | null>(null);
+  const [workspaceMessages, setWorkspaceMessages] = useState<WorkspaceAssistantMessage[]>([]);
+  const [workspaceSending, setWorkspaceSending] = useState(false);
 
   // Refs to prevent redundant fetches and track live open/minimized state during async sends
   const loadedRepoRef = useRef<number | null>(null);
@@ -327,6 +348,82 @@ export const AssistantChatProvider: React.FC<{
   );
 
   const clearError = useCallback(() => setChatError(null), []);
+  const clearWorkspaceMessages = useCallback(() => setWorkspaceMessages([]), []);
+
+  const sendWorkspaceAssist = useCallback(
+    async (action: WorkspaceAIAction, questionOverride?: string) => {
+      if (!workspaceContext || workspaceSending) return;
+      const actionLabels: Record<WorkspaceAIAction, string> = {
+        explain_code: 'Explain this Python code step by step.',
+        explain_error: 'Explain why this error occurred and how I can fix it.',
+        give_hint: 'Give me a helpful hint without spoiling the complete solution.',
+        explain_test_failure: 'Why did my code fail the test cases?',
+        suggest_improvement: 'Suggest code quality or algorithm improvements.',
+        explain_output: 'Explain what this program output means.',
+        custom: '',
+      };
+
+      const usingInputBox = questionOverride === undefined && action === 'custom';
+      const promptText = (questionOverride ?? (action === 'custom' ? inputQuestion : actionLabels[action])).trim();
+      if (!promptText) return;
+
+      if (usingInputBox) {
+        setInputQuestion('');
+      }
+      setChatError(null);
+
+      const tempUserMsg: WorkspaceAssistantMessage = {
+        id: Date.now(),
+        sender: 'user',
+        content: promptText,
+        action,
+        created_at: new Date().toISOString(),
+      };
+      setWorkspaceMessages((prev) => [...prev, tempUserMsg]);
+
+      try {
+        setWorkspaceSending(true);
+        const historyPayload = workspaceMessages.slice(-8).map((m) => ({
+          role: m.sender === 'user' ? 'user' : 'assistant',
+          content: m.content,
+        }));
+        const res = await api.workspaceAiAssist({
+          action,
+          question: promptText,
+          mode: workspaceContext.mode,
+          active_file: workspaceContext.activeFile,
+          code: workspaceContext.code,
+          stdout: workspaceContext.stdout,
+          stderr: workspaceContext.stderr,
+          exercise_title: workspaceContext.exerciseTitle,
+          exercise_instructions: workspaceContext.exerciseInstructions,
+          test_feedback: workspaceContext.testFeedback,
+          conversation_history: historyPayload,
+        });
+
+        setWorkspaceMessages((prev) => [
+          ...prev,
+          {
+            id: Date.now() + 1,
+            sender: 'assistant',
+            content: res.answer,
+            action,
+            created_at: new Date().toISOString(),
+          },
+        ]);
+
+        if (!panelStateRef.current.isOpen || panelStateRef.current.isMinimized) {
+          setHasUnreadReply(true);
+        }
+      } catch (err: any) {
+        setChatError(err?.message || 'Failed to get workspace AI assistance.');
+      } finally {
+        setWorkspaceSending(false);
+      }
+    },
+    [workspaceContext, workspaceSending, inputQuestion, workspaceMessages]
+  );
+
   const currentRepo = repositories.find((r) => r.id === selectedRepoId);
 
   return (
@@ -347,7 +444,13 @@ export const AssistantChatProvider: React.FC<{
         isOpen,
         isMinimized,
         hasUnreadReply,
+        workspaceContext,
+        workspaceMessages,
+        workspaceSending,
         setInputQuestion,
+        setWorkspaceContext,
+        sendWorkspaceAssist,
+        clearWorkspaceMessages,
         openPanel,
         closePanel,
         togglePanel,
