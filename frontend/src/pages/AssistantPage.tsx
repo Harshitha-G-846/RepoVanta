@@ -1,31 +1,20 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { 
-  Bot, 
-  Send, 
-  Sparkles, 
-  FolderGit2, 
-  ChevronDown, 
-  RefreshCw, 
-  AlertCircle, 
-  CheckCircle2, 
-  MessageSquare, 
-  Plus, 
-  Clock, 
+import {
+  Bot,
+  Send,
+  Sparkles,
+  ChevronDown,
+  RefreshCw,
+  AlertCircle,
+  CheckCircle2,
+  MessageSquare,
+  Plus,
   Database,
-  ArrowRight,
   Code2,
-  Trash2,
-  ExternalLink
 } from 'lucide-react';
-import { api } from '../services/api';
-import { 
-  Repository, 
-  IndexingStatusResponse, 
-  ConversationResponse, 
-  ChatMessageResponse,
-  SourceCitation
-} from '../types';
+import { useAssistantChat } from '../contexts/AssistantChatContext';
+import { SourceCitation } from '../types';
 import { CitationCard } from '../components/assistant/CitationCard';
 import { MarkdownRenderer } from '../components/assistant/MarkdownRenderer';
 import { StarterPrompts } from '../components/assistant/StarterPrompts';
@@ -34,210 +23,50 @@ export const AssistantPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  // State
-  const [repositories, setRepositories] = useState<Repository[]>([]);
-  const [selectedRepoId, setSelectedRepoId] = useState<number | null>(null);
-  
-  const [indexingStatus, setIndexingStatus] = useState<IndexingStatusResponse | null>(null);
-  const [indexingActionLoading, setIndexingActionLoading] = useState(false);
-
-  const [conversations, setConversations] = useState<ConversationResponse[]>([]);
-  const [selectedConversationId, setSelectedConversationId] = useState<number | null>(null);
-  const [messages, setMessages] = useState<ChatMessageResponse[]>([]);
-  const [messagesLoading, setMessagesLoading] = useState(false);
-
-  const [inputQuestion, setInputQuestion] = useState('');
-  const [sending, setSending] = useState(false);
-  const [chatError, setChatError] = useState<string | null>(null);
+  const {
+    repositories,
+    selectedRepoId,
+    currentRepo,
+    indexingStatus,
+    indexingActionLoading,
+    conversations,
+    selectedConversationId,
+    messages,
+    messagesLoading,
+    inputQuestion,
+    sending,
+    chatError,
+    setInputQuestion,
+    selectRepository,
+    selectConversation,
+    startNewConversation,
+    sendMessage,
+    startIndexing,
+  } = useAssistantChat();
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
-  // 1. Initial Load: Repositories
   useEffect(() => {
-    const fetchRepos = async () => {
-      try {
-        const repos = await api.getRepositories();
-        setRepositories(repos);
-
-        const repoParam = searchParams.get('repo');
-        if (repoParam) {
-          const parsedId = parseInt(repoParam, 10);
-          if (repos.some((r) => r.id === parsedId)) {
-            setSelectedRepoId(parsedId);
-            return;
-          }
-        }
-
-        if (repos.length > 0) {
-          // Default to first completed repo or first repo
-          const readyRepo = repos.find((r) => r.status === 'completed' || r.status === 'ready') || repos[0];
-          setSelectedRepoId(readyRepo.id);
-        }
-      } catch (err) {
-        console.error('Failed to load repositories', err);
+    const repoParam = searchParams.get('repo');
+    if (repoParam && repositories.length > 0) {
+      const parsedId = parseInt(repoParam, 10);
+      if (repositories.some((r) => r.id === parsedId) && parsedId !== selectedRepoId) {
+        selectRepository(parsedId);
       }
-    };
-    fetchRepos();
-  }, []);
-
-  // 2. When selected repo changes: fetch indexing status & conversations
-  useEffect(() => {
-    if (!selectedRepoId) return;
-
-    // Reset thread state
-    setSelectedConversationId(null);
-    setMessages([]);
-    setChatError(null);
-
-    // Fetch Indexing Status
-    const fetchStatus = async () => {
-      try {
-        const statusData = await api.getIndexingStatus(selectedRepoId);
-        setIndexingStatus(statusData);
-      } catch (err) {
-        console.error('Failed to fetch indexing status', err);
-      }
-    };
-
-    // Fetch Conversations
-    const fetchConvs = async () => {
-      try {
-        const convList = await api.getConversations(selectedRepoId);
-        setConversations(convList);
-        if (convList.length > 0) {
-          setSelectedConversationId(convList[0].id);
-        }
-      } catch (err) {
-        console.error('Failed to fetch conversations', err);
-      }
-    };
-
-    fetchStatus();
-    fetchConvs();
-  }, [selectedRepoId]);
-
-  // 3. Polling when indexing is active
-  useEffect(() => {
-    if (!selectedRepoId || indexingStatus?.status !== 'indexing') return;
-
-    const interval = setInterval(async () => {
-      try {
-        const updated = await api.getIndexingStatus(selectedRepoId);
-        setIndexingStatus(updated);
-        if (updated.status !== 'indexing') {
-          clearInterval(interval);
-        }
-      } catch (err) {
-        console.error('Error polling indexing status', err);
-      }
-    }, 2500);
-
-    return () => clearInterval(interval);
-  }, [selectedRepoId, indexingStatus?.status]);
-
-  // 4. Fetch messages when conversation changes
-  useEffect(() => {
-    if (!selectedConversationId) {
-      setMessages([]);
-      return;
     }
+  }, [searchParams, repositories, selectedRepoId, selectRepository]);
 
-    const loadMessages = async () => {
-      try {
-        setMessagesLoading(true);
-        const msgs = await api.getConversationMessages(selectedConversationId);
-        setMessages(msgs);
-      } catch (err: any) {
-        console.error('Failed to load conversation messages', err);
-      } finally {
-        setMessagesLoading(false);
-      }
-    };
-
-    loadMessages();
-  }, [selectedConversationId]);
-
-  // Auto-scroll to bottom of messages
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, sending]);
 
-  // Handle Start Indexing
-  const handleStartIndexing = async () => {
-    if (!selectedRepoId) return;
-    try {
-      setIndexingActionLoading(true);
-      const res = await api.startIndexing(selectedRepoId);
-      setIndexingStatus(res);
-    } catch (err: any) {
-      setChatError(err.message || 'Failed to start repository indexing.');
-    } finally {
-      setIndexingActionLoading(false);
-    }
-  };
-
-  // Handle Send Chat Question
-  const handleSendMessage = async (questionToSend?: string) => {
-    const text = (questionToSend || inputQuestion).trim();
-    if (!text || !selectedRepoId || sending) return;
-
-    // Clear input
-    setInputQuestion('');
-    setChatError(null);
-
-    // Optimistic user message
-    const tempUserMsg: ChatMessageResponse = {
-      id: Date.now(),
-      conversation_id: selectedConversationId || 0,
-      sender: 'user',
-      content: text,
-      created_at: new Date().toISOString(),
-    };
-    setMessages((prev) => [...prev, tempUserMsg]);
-
-    try {
-      setSending(true);
-      const response = await api.sendChatMessage(
-        selectedRepoId,
-        text,
-        selectedConversationId || undefined
-      );
-
-      // If new thread was created, update active ID and conversation list
-      if (!selectedConversationId || selectedConversationId !== response.conversation_id) {
-        setSelectedConversationId(response.conversation_id);
-        const updatedConvs = await api.getConversations(selectedRepoId);
-        setConversations(updatedConvs);
-      }
-
-      // Append assistant message
-      const assistantMsg: ChatMessageResponse = {
-        id: response.message_id,
-        conversation_id: response.conversation_id,
-        sender: 'assistant',
-        content: response.answer,
-        sources: response.citations,
-        created_at: new Date().toISOString(),
-      };
-
-      setMessages((prev) => [...prev, assistantMsg]);
-    } catch (err: any) {
-      setChatError(err.message || 'Failed to generate assistant response.');
-    } finally {
-      setSending(false);
-      textareaRef.current?.focus();
-    }
-  };
-
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSendMessage();
+      sendMessage();
     }
   };
-
-  const currentRepo = repositories.find((r) => r.id === selectedRepoId);
 
   return (
     <div className="h-[calc(100vh-4rem)] flex flex-col overflow-hidden bg-rv-ivory dark:bg-rv-darkBg">
@@ -254,7 +83,7 @@ export const AssistantPage: React.FC = () => {
           <div className="relative">
             <select
               value={selectedRepoId || ''}
-              onChange={(e) => setSelectedRepoId(Number(e.target.value))}
+              onChange={(e) => selectRepository(Number(e.target.value))}
               className="appearance-none pl-3 pr-8 py-1.5 rounded-lg border border-rv-beige dark:border-rv-darkBorder bg-white/80 dark:bg-rv-darkSurface2 text-xs font-bold font-mono text-rv-brown dark:text-rv-darkText focus:outline-none focus:ring-2 focus:ring-rv-gold/50 cursor-pointer"
             >
               {repositories.map((repo) => (
@@ -287,7 +116,7 @@ export const AssistantPage: React.FC = () => {
                 <span>Vector Indexed ({indexingStatus.chunk_count} chunks)</span>
               </span>
               <button
-                onClick={handleStartIndexing}
+                onClick={startIndexing}
                 disabled={indexingActionLoading}
                 className="text-[11px] text-rv-brown/60 dark:text-rv-darkMuted hover:text-rv-gold transition-colors font-medium underline"
                 title="Re-compute vectors"
@@ -311,7 +140,7 @@ export const AssistantPage: React.FC = () => {
                 <span>Indexing Failed</span>
               </span>
               <button
-                onClick={handleStartIndexing}
+                onClick={startIndexing}
                 disabled={indexingActionLoading}
                 className="px-2 py-0.5 rounded bg-rv-rose text-white text-xs font-semibold hover:bg-rv-rose/90 transition-colors"
               >
@@ -326,7 +155,7 @@ export const AssistantPage: React.FC = () => {
                 Not indexed for AI search
               </span>
               <button
-                onClick={handleStartIndexing}
+                onClick={startIndexing}
                 disabled={indexingActionLoading}
                 className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rv-gold hover:bg-rv-goldHover text-rv-ivory text-xs font-semibold shadow-xs transition-colors"
               >
@@ -346,14 +175,9 @@ export const AssistantPage: React.FC = () => {
       <div className="flex-1 flex overflow-hidden">
         {/* Left Sidebar: Threads / Conversations */}
         <div className="w-64 border-r border-rv-beige/70 dark:border-rv-darkBorder bg-rv-beige/20 dark:bg-rv-darkSurface flex flex-col flex-shrink-0 hidden md:flex">
-          {/* New Thread Button */}
           <div className="p-3 border-b border-rv-beige/70 dark:border-rv-darkBorder">
             <button
-              onClick={() => {
-                setSelectedConversationId(null);
-                setMessages([]);
-                setChatError(null);
-              }}
+              onClick={startNewConversation}
               className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-rv-beige dark:border-rv-darkBorder bg-white/80 dark:bg-rv-darkSurface2 text-rv-brown dark:text-rv-darkText hover:border-rv-gold/60 text-xs font-bold transition-all shadow-xs"
             >
               <Plus className="w-3.5 h-3.5 text-rv-gold" />
@@ -361,7 +185,6 @@ export const AssistantPage: React.FC = () => {
             </button>
           </div>
 
-          {/* Conversations list */}
           <div className="flex-1 overflow-y-auto p-2 space-y-1">
             <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-rv-brown/50 dark:text-rv-darkMuted">
               Conversation Threads
@@ -377,7 +200,7 @@ export const AssistantPage: React.FC = () => {
                 return (
                   <button
                     key={conv.id}
-                    onClick={() => setSelectedConversationId(conv.id)}
+                    onClick={() => selectConversation(conv.id)}
                     className={`w-full text-left px-2.5 py-2 rounded-lg text-xs transition-colors flex items-start gap-2 ${
                       isActive
                         ? 'bg-rv-gold/15 dark:bg-rv-gold/25 font-bold text-rv-brown dark:text-rv-darkText border border-rv-gold/40'
@@ -395,7 +218,6 @@ export const AssistantPage: React.FC = () => {
 
         {/* Central Chat View */}
         <div className="flex-1 flex flex-col h-full overflow-hidden bg-white/50 dark:bg-rv-darkBg">
-          {/* Messages Scroll Area */}
           <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
             {messagesLoading ? (
               <div className="h-full flex flex-col items-center justify-center text-rv-brown/50 dark:text-rv-darkMuted gap-2">
@@ -413,7 +235,7 @@ export const AssistantPage: React.FC = () => {
                       </span>
                     </div>
                     <button
-                      onClick={handleStartIndexing}
+                      onClick={startIndexing}
                       disabled={indexingActionLoading}
                       className="px-2.5 py-1 rounded-lg bg-rv-gold text-white font-semibold text-[11px] hover:bg-rv-goldHover shrink-0 transition-colors"
                     >
@@ -424,7 +246,7 @@ export const AssistantPage: React.FC = () => {
                 <StarterPrompts
                   repoName={currentRepo ? `${currentRepo.owner}/${currentRepo.name}` : 'this codebase'}
                   repoType={currentRepo?.custom_type || currentRepo?.repository_type}
-                  onSelectPrompt={(p) => handleSendMessage(p)}
+                  onSelectPrompt={(p) => sendMessage(p)}
                 />
               </div>
             ) : (
@@ -454,7 +276,6 @@ export const AssistantPage: React.FC = () => {
                         <div className="space-y-4">
                           <MarkdownRenderer content={msg.content} />
 
-                          {/* Grounded Source Citations */}
                           {msg.sources && msg.sources.length > 0 && (
                             <div className="mt-4 pt-4 border-t border-rv-beige/60 dark:border-rv-darkBorder space-y-2">
                               <div className="flex items-center gap-1.5 text-xs font-bold text-rv-brown dark:text-rv-darkText">
@@ -480,7 +301,6 @@ export const AssistantPage: React.FC = () => {
               })
             )}
 
-            {/* Waiting for response loader */}
             {sending && (
               <div className="flex gap-3 max-w-4xl mx-auto justify-start">
                 <div className="w-8 h-8 rounded-xl bg-rv-gold/20 dark:bg-rv-gold/30 flex items-center justify-center text-rv-gold flex-shrink-0 mt-1">
@@ -495,7 +315,6 @@ export const AssistantPage: React.FC = () => {
               </div>
             )}
 
-            {/* Error Message Banner */}
             {chatError && (
               <div className="max-w-4xl mx-auto p-3.5 rounded-xl border border-red-200 dark:border-red-900 bg-red-50/80 dark:bg-red-950/40 text-rv-rose text-xs flex items-start gap-2.5">
                 <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
@@ -513,7 +332,6 @@ export const AssistantPage: React.FC = () => {
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Bottom Chat Input Bar */}
           <div className="p-4 border-t border-rv-beige/70 dark:border-rv-darkBorder bg-rv-ivory dark:bg-rv-darkSurface">
             <div className="max-w-4xl mx-auto">
               <div className="relative rounded-xl border border-rv-beige dark:border-rv-darkBorder bg-white dark:bg-rv-darkSurface2 shadow-xs focus-within:border-rv-gold/70 focus-within:ring-2 focus-within:ring-rv-gold/20 transition-all">
@@ -525,7 +343,7 @@ export const AssistantPage: React.FC = () => {
                   placeholder={
                     indexingStatus?.status === 'indexed'
                       ? `Ask any question about ${currentRepo ? currentRepo.name : 'the codebase'}... (Enter to send, Shift+Enter for newline)`
-                      : 'Index this repository above to enable codebase RAG search...'
+                      : 'Ask an overview question or index this repository above...'
                   }
                   rows={2}
                   className="w-full px-3.5 py-2.5 text-xs text-rv-brown dark:text-rv-darkText placeholder-rv-brown/40 dark:placeholder-rv-darkMuted bg-transparent resize-none focus:outline-none"
@@ -534,7 +352,7 @@ export const AssistantPage: React.FC = () => {
                 <div className="flex items-center justify-between px-3 pb-2 pt-1 border-t border-rv-beige/30 dark:border-rv-darkBorder/40 text-[11px] text-rv-brown/50 dark:text-rv-darkMuted">
                   <span>Press <kbd className="px-1 py-0.5 rounded bg-rv-beige/40 dark:bg-rv-darkSurface font-mono text-[10px]">Enter</kbd> to send</span>
                   <button
-                    onClick={() => handleSendMessage()}
+                    onClick={() => sendMessage()}
                     disabled={!inputQuestion.trim() || sending}
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rv-gold hover:bg-rv-goldHover disabled:opacity-50 text-rv-ivory text-xs font-semibold shadow-xs transition-colors"
                   >

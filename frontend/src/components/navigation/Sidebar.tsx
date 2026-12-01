@@ -4,7 +4,6 @@ import {
   LayoutDashboard, 
   FolderGit2, 
   FileCode2, 
-  Bot, 
   Sparkles, 
   ShieldAlert, 
   GitBranch, 
@@ -52,12 +51,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       name: 'Code Explorer', 
       path: '/explorer', 
       icon: FileCode2, 
-      isImplemented: true 
-    },
-    { 
-      name: 'AI Assistant', 
-      path: '/assistant', 
-      icon: Bot, 
       isImplemented: true 
     },
     { 

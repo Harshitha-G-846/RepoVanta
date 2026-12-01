@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom';
 import { Sidebar } from '../components/navigation/Sidebar';
 import { Header } from '../components/navigation/Header';
 import { ImportRepoModal } from '../components/repositories/ImportRepoModal';
+import { FloatingAssistantWidget } from '../components/assistant/FloatingAssistantWidget';
 import { api } from '../services/api';
 import { HealthStatus, Repository } from '../types';
 
@@ -96,6 +97,9 @@ export const AppLayout: React.FC<{
           <Outlet context={{ onOpenImport: () => setIsImportOpen(true) }} />
         </main>
       </div>
+
+      {/* Global Floating AI Assistant Widget */}
+      <FloatingAssistantWidget />
 
       {/* Global Repository Import Modal */}
       <ImportRepoModal

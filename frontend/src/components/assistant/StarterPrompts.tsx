@@ -17,9 +17,15 @@ interface StarterPromptsProps {
   repoName: string;
   repoType?: string;
   onSelectPrompt: (prompt: string) => void;
+  compact?: boolean;
 }
 
-export const StarterPrompts: React.FC<StarterPromptsProps> = ({ repoName, repoType, onSelectPrompt }) => {
+export const StarterPrompts: React.FC<StarterPromptsProps> = ({
+  repoName,
+  repoType,
+  onSelectPrompt,
+  compact = false,
+}) => {
   const isDsa = repoType === 'dsa_collection' || repoName.toLowerCase().includes('dsa');
   const isEdu = repoType === 'educational_resource';
 
@@ -107,20 +113,20 @@ export const StarterPrompts: React.FC<StarterPromptsProps> = ({ repoName, repoTy
   const prompts = isDsa ? dsaPrompts : isEdu ? eduPrompts : softwarePrompts;
 
   return (
-    <div className="max-w-2xl mx-auto py-8 px-4 text-center space-y-6">
-      <div className="space-y-2">
-        <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-rv-gold/15 dark:bg-rv-gold/25 text-rv-gold mb-1">
-          <Sparkles className="w-6 h-6" />
+    <div className={compact ? 'py-2 px-1 text-center space-y-4' : 'max-w-2xl mx-auto py-8 px-4 text-center space-y-6'}>
+      <div className="space-y-1.5">
+        <div className={`inline-flex items-center justify-center ${compact ? 'w-10 h-10 rounded-xl' : 'w-12 h-12 rounded-2xl'} bg-rv-gold/15 dark:bg-rv-gold/25 text-rv-gold mb-0.5`}>
+          <Sparkles className={compact ? 'w-5 h-5' : 'w-6 h-6'} />
         </div>
-        <h3 className="text-lg font-bold text-rv-brown dark:text-rv-darkText">
+        <h3 className={`${compact ? 'text-sm' : 'text-lg'} font-bold text-rv-brown dark:text-rv-darkText`}>
           Ask RepoVanta about <span className="text-rv-gold">{repoName}</span>
         </h3>
-        <p className="text-xs text-rv-brown/70 dark:text-rv-darkMuted max-w-md mx-auto">
+        <p className="text-xs text-rv-brown/70 dark:text-rv-darkMuted max-w-md mx-auto leading-relaxed">
           Get answers grounded strictly in source code with verified citations, line numbers, and file references.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+      <div className={`grid ${compact ? 'grid-cols-1 gap-2' : 'grid-cols-1 sm:grid-cols-2 gap-3'} text-left`}>
         {prompts.map((item, index) => {
           const Icon = item.icon;
           return (
