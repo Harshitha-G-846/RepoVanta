@@ -14,6 +14,8 @@ import { LearningDashboardPage } from './pages/LearningDashboardPage';
 import { LessonDetailPage } from './pages/LessonDetailPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { PythonWorkspacePage } from './pages/PythonWorkspacePage';
+import { LandingPage } from './pages/LandingPage';
+import { AuthPlaceholderPage } from './pages/AuthPlaceholderPage';
 
 export function App() {
   const [refreshTrigger, setRefreshTrigger] = useState(0);
@@ -27,6 +29,12 @@ export function App() {
       <AssistantChatProvider refreshTrigger={refreshTrigger}>
         <BrowserRouter>
           <Routes>
+            {/* Public Landing & Future Auth Placeholder Routes (No App Sidebar or Floating AI) */}
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/login" element={<AuthPlaceholderPage mode="login" />} />
+            <Route path="/register" element={<AuthPlaceholderPage mode="register" />} />
+
+            {/* Authenticated RepoVanta Workspace Application */}
             <Route 
               element={
                 <AppLayout 
@@ -36,7 +44,7 @@ export function App() {
               }
             >
               <Route 
-                path="/" 
+                path="/dashboard" 
                 element={
                   <DashboardPage 
                     onOpenImport={() => {
@@ -70,8 +78,8 @@ export function App() {
               <Route path="/learning/:pathId/lesson/:lessonId" element={<LessonDetailPage />} />
               <Route path="/workspace/python" element={<PythonWorkspacePage />} />
               <Route path="/settings" element={<SettingsPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
       </AssistantChatProvider>

@@ -3,6 +3,9 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
   body {
     @apply selection:bg-rv-rose selection:text-rv-brown;
   }
@@ -107,13 +110,68 @@
   animation-delay: 0.32s;
 }
 
+/* Public Landing Page Graph & Scroll Animations */
+@keyframes rv-edge-dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@keyframes rv-node-soft-pulse {
+  0%, 100% {
+    opacity: 0.75;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+.rv-graph-edge {
+  stroke-dasharray: 6 6;
+  animation: rv-edge-dash 2.6s linear infinite;
+}
+
+.rv-graph-node {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rv-node-soft-pulse 3.2s ease-in-out infinite;
+}
+
+#home,
+#features,
+#how-it-works,
+#about {
+  scroll-margin-top: 5rem;
+}
+
+.rv-scroll-reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 480ms cubic-bezier(0.16, 1, 0.3, 1), transform 480ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.rv-scroll-reveal.rv-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .rv-chatbot-launcher-pulse,
   .rv-chatbot-panel-open,
   .rv-chatbot-panel-closing,
   .rv-chatbot-msg-enter,
-  .rv-typing-dot {
+  .rv-typing-dot,
+  .rv-graph-edge,
+  .rv-graph-node,
+  .rv-scroll-reveal {
     animation: none !important;
     transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

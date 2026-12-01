@@ -38,7 +38,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const navItems: NavItem[] = [
     { 
       name: 'Dashboard', 
-      path: '/', 
+      path: '/dashboard', 
       icon: LayoutDashboard, 
       isImplemented: true 
     },
